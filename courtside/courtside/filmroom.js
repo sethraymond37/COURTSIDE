@@ -1,7 +1,7 @@
 // Film room for each team: films, tags and AI
 $('rep').insertAdjacentHTML('beforebegin','<div class="bar" id="teams" style="flex-wrap:wrap"></div>');
 $('rep').insertAdjacentHTML('afterend','<div class="group panel" id="room"></div>');
-$('film').insertAdjacentHTML('beforeend',`<div class="group panel"><h2>AI watch</h2><p class="sub">Type the team name above the court first. YouTube: watches 3 minutes from where you pause (public videos only). Your own video: a clip under 14 MB, or else the paused frame. The free AI may keep and review what it sees, so only send footage you're allowed to share.</p>
+$('film').insertAdjacentHTML('beforeend',`<div class="group panel"><h2>AI watch</h2><p class="sub">Type the team name above the court first. It watches from where you pause to the end; press Stop any time. Long games can hit the free daily limit. The free AI may keep and review what it sees, so only send footage you are allowed to share.</p>
 <label>Which team to watch <input id="fcol" placeholder="e.g. white jerseys"></label><button id="fai" class="primary">Ask AI to watch</button><p id="fm" role="status"></p></div>`);
 document.head.insertAdjacentHTML('beforeend','<style>@media print{#room,#teams{display:none!important}}</style>');
 const films=t=>list('videos').filter(x=>hzSame(x.team,t)),fkey=x=>x.file?x.id:'yt:'+x.id;
@@ -41,7 +41,7 @@ $('room').onclick=async e=>{
   const data={team:t,...filmData(t),games:coach.opps?.[t.toLowerCase()]?.games,coachPlan:coach.opps?.[t.toLowerCase()]?.plan,
    players:players.filter(p=>hzSame(t,'Our team')?p.mine:hzSame(p.team||'',t)).map(p=>({name:p.name,number:p.num,position:p.pos,notes:p.notes,strengths:p.good,weaknesses:p.bad}))};
   if(!data.films.some(f=>f.coachTags.length||f.scoring.length)&&!Object.keys(data.shotsMadeAndTaken.byZone).length&&!list('ai').some(a=>a.team&&hzSame(a.team,t)))return $('rm').textContent='Tag some film first, or use AI watch.';
-  data.aiNotes=list('ai').filter(a=>a.team&&hzSame(a.team,t)).slice(0,4).map(a=>a.a);
+  data.aiNotes=list('ai').filter(a=>a.team&&hzSame(a.team,t)).slice(0,4).map(a=>a.a.slice(0,15000));
   e.target.disabled=true;$('rm').textContent='Thinking…';
   const r=await ask(`You are helping a basketball coach. ${hzSame(t,'Our team')?'Review our own team: strengths, weaknesses and what to train next':'Scout '+t+': how they score, who to stop, how to defend and attack them'}. Use only the data below, say when it is not enough, and never invent statistics. aiNotes are unchecked AI observations.\n${JSON.stringify(data)}`);
   e.target.disabled=false;if(!r.answer)return $('rm').textContent=r.error;
@@ -49,18 +49,35 @@ $('room').onclick=async e=>{
  }
 };
 const b64=blob=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});
+// watches from the paused spot to the end, one section at a time
+let busy=false;
+const seek=t=>new Promise(ok=>{$('v').onseeked=ok;$('v').currentTime=t});
+async function frames(from,to){
+ const v=$('v'),c=document.createElement('canvas'),out=[];c.width=Math.min(960,v.videoWidth);c.height=v.videoHeight*c.width/v.videoWidth;
+ for(let t=from;t<to;t+=2){await seek(t);c.getContext('2d').drawImage(v,0,0,c.width,c.height);out.push({inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.7).split(',')[1]}})}
+ return out;
+}
 $('fai').onclick=async()=>{
+ if(busy){busy=false;return $('fm').textContent='Stopping after this section…'}
  const t=$('hzt').value.trim(),v=$('v'),f=$('vf').files[0],say=m=>$('fm').textContent=m;
  if(!t||!(vid||f))return say('Load a video and type the team name first.');
- let video,what;const at=v.currentTime|0;
- if(vid){video={file_data:{file_uri:'https://www.youtube.com/watch?v='+vid},video_metadata:{start_offset:at+'s',end_offset:at+180+'s'}};what=`3 minutes from ${mmss(at)}`}
- else if(f.size<14e6){video={inline_data:{mime_type:f.type=='video/quicktime'?'video/mov':f.type||'video/mp4',data:await b64(f)}};what=f.name}
- else{if(!v.videoWidth)return say('Wait for the video to load.');const c=document.createElement('canvas');c.width=Math.min(1280,v.videoWidth);c.height=v.videoHeight*c.width/v.videoWidth;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-  video={inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}};what=`frame at ${mmss(at)}`}
- $('fai').disabled=true;say('Watching… this can take a minute or two.');
- const r=await ask(`Basketball scouting. Watch only the team described as "${$('fcol').value||t}". Report what you can actually see: offensive actions and set plays, ball screen coverage, defence and press, transition, and players who stand out (jersey number only if readable), with timestamps. Say what you are unsure of. Never guess scores, names or numbers.`,video);
- $('fai').disabled=false;if(!r.answer)return say(r.error.startsWith('The AI coach is not')?'That took too long, or you are offline. Try again.':r.error);
- list('ai').unshift({q:`AI watched ${what}`,a:r.answer,team:t});claim();save();say(r.answer);
+ v.pause();const length=vid?yt?.getDuration?.():v.duration;
+ if(!length)return say('Press play once so the video loads, then pause and try again.');
+ let at=v.currentTime<length-1?v.currentTime|0:0;
+ const clip=!vid&&f.size<14e6&&!at,size=vid?120:clip?length:60,entry={q:`AI watched ${vid?'YouTube':f.name} from ${mmss(at)}`,a:'',team:t};
+ busy=true;$('fai').textContent='Stop';
+ while(busy&&at<length){
+  const end=Math.min(length,at+size);say(`Watching ${mmss(at)} to ${mmss(end|0)} of ${mmss(length|0)}…\n\n${entry.a}`);
+  const video=vid?{file_data:{file_uri:'https://www.youtube.com/watch?v='+vid},video_metadata:{start_offset:at+'s',end_offset:Math.ceil(end)+'s'}}
+   :clip?{inline_data:{mime_type:f.type=='video/quicktime'?'video/mov':f.type||'video/mp4',data:await b64(f)}}:await frames(at,end);
+  const prompt=`Basketball scouting. Watch only the team described as "${$('fcol').value||t}". This section starts at ${mmss(at)} of the video${Array.isArray(video)?' and is given as still frames 2 seconds apart':''}. List every possession you can see, in order: time, jersey numbers, what each player did (bring up, pass, screen, cut, drive, shot and whether it went in, rebound, turnover) and the defence. Write #? when a number is not readable and "unclear" when you cannot tell what happened. Never guess. End with which numbers stood out and why.`;
+  let r=await ask(prompt,video);
+  if(!r.answer)r=await ask(prompt,video);
+  if(!r.answer){say(`Stopped at ${mmss(at)}: ${r.error} Pause there and press again to carry on.\n\n${entry.a}`);break}
+  if(!entry.a)list('ai').unshift(entry);
+  entry.a+=`— From ${mmss(at)} —\n${r.answer}\n\n`;claim();save();say(entry.a);at=Math.ceil(end);
+ }
+ busy=false;$('fai').textContent='Ask AI to watch';
 };
 $('film').addEventListener('click',e=>{if(e.target.closest('#tadd,#hzf,#ybtn'))claim()});
 $('on').addEventListener('input',room);
