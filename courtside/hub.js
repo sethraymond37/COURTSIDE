@@ -14,18 +14,23 @@ $('ops').insertAdjacentHTML('afterend',`
 <div id="film" hidden><div class="group panel"><p class="sub">The video stays on this device. Only your tags sync.</p><input type="file" id="vf" accept="video/*"><video id="v" controls playsinline style="width:100%;margin-top:12px"></video>
 <select id="rate" aria-label="Speed">${[1,.25,.5,1.5,2].map(r=>`<option value="${r}">${r}×</option>`).join('')}</select><button data-step="-1">Back a frame</button><button data-step="1">Next frame</button>
 <div class="bar"><input id="tag" placeholder="What happened?" aria-label="Tag note"><button id="tadd" class="primary">Tag this moment</button></div></div><div id="tags" class="group"></div></div>`);
-let page='home';
-function go(p){page=p;for(const k of ['home','book','train','film'])$(k).hidden=k!=p;tab(p=='to');$('scout').hidden=p!='tp';
- for(const k in pages){const b=$(k=='tp'||k=='to'?k:'b'+k);b.className=k==p?'primary':''}render()}
-for(const k in pages)$(k=='tp'||k=='to'?k:'b'+k).onclick=()=>go(k);
-$('mode').addEventListener('change',e=>{if(e.target.checked)for(const k of ['home','book','train','film'])$(k).hidden=true;else go(page)});
-
+const coachPages=['home','game','team','book','train'],own=['home','game','team','book','train','film'];
+Object.assign(pages,{game:'Assistant scoring',team:'My team'});
+for(const k of ['game','team']){const b=document.createElement('button');b.id='b'+k;b.textContent=pages[k];bar.append(b)}
+const btn=k=>$(k=='tp'||k=='to'?k:'b'+k),last={true:'home',false:'tp'};
+for(const k of ['home','game','team','book','train','tp','to','film'])bar.append(btn(k));
+$('film').insertAdjacentHTML('afterend',`<div id="team2" hidden><form id="box3" class="group panel"><h2>Add a finished game</h2><p class="sub">Enter it after the game, or paste it. One player per line: name, free throws made, 2s made, 3s made, fouls</p><label>Date <input type="date" name="d" required></label><label>Opponent <input name="o" required></label><label>Their score <input name="t" type="number" min="0" required></label><textarea name="rows" rows="6" placeholder="Sam, 2, 4, 1, 3" required></textarea><button class="primary">Save game</button><button type="button" id="gdel">Delete latest game</button><p id="bm" role="status"></p></form></div>`);
+function go(p){const c=coachPages.includes(p);last[c]=p;$('mode').checked=c;tab(p=='to');bar.hidden=false;
+ $('scout').hidden=p!='tp';$('coach').hidden=p!='game';$('team2').hidden=p!='team';for(const k of ['home','book','train','film'])$(k).hidden=k!=p;
+ for(const k in pages){btn(k).hidden=coachPages.includes(k)!=c;btn(k).className=k==p?'primary':''}render()}
+for(const k in pages)btn(k).onclick=()=>go(k);
+$('mode').addEventListener('change',e=>go(last[e.target.checked]));
 // playbook
 const start=()=>[[150,235],[260,70],[240,170],[60,170],[175,205],[150,205],[235,85],[220,155],[80,155],[160,175],[162,240]];
 let play={frames:[start()]},step=0,drag=null,anim;
 $('court').innerHTML=`<g fill="none" stroke="currentColor" opacity=".5" stroke-width="2"><path d="M1 1H299V279H1ZM95 1V135H205V1M30 1V55C40 230 260 230 270 55V1M130 22H170"/><circle cx="150" cy="135" r="40"/><circle cx="150" cy="34" r="8"/></g>`+start().map((_,i)=>`<g data-i="${i}" style="cursor:grab">${i==10?'<circle r="7" fill="#ff9500"/>':`<circle r="14" fill="${i<5?'#007aff':'#ff3b30'}"/><text y="5" text-anchor="middle" fill="#fff" font-weight="700">${i<5?i+1:'X'+(i-4)}</text>`}</g>`).join('');
 const tokens=[...$('court').querySelectorAll('[data-i]')];
-function place(){play.frames[step].forEach(([x,y],i)=>tokens[i].style.transform=`translate(${x}px,${y}px)`);$('steps').innerHTML=play.frames.map((_,i)=>`<button data-s="${i}"${i==step?' class="primary"':''}>Step ${i+1}</button>`).join('')}
+function place(){play.frames[step].slice(0,11).forEach(([x,y],i)=>tokens[i].style.transform=`translate(${x}px,${y}px)`);$('steps').innerHTML=play.frames.map((_,i)=>`<button data-s="${i}"${i==step?' class="primary"':''}>Step ${i+1}</button>`).join('')}
 function open_(p){clearInterval(anim);play=structuredClone(p||{frames:[start()]});step=0;$('pname').value=play.n||'';$('pnote').value=play.note||'';tokens.forEach(t=>t.style.transition='');place()}
 $('court').onpointerdown=e=>{const t=e.target.closest('[data-i]');if(!t)return;clearInterval(anim);tokens.forEach(t=>t.style.transition='');drag=+t.dataset.i;$('court').setPointerCapture(e.pointerId)};
 $('court').onpointermove=e=>{if(drag==null)return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('court').getScreenCTM().inverse());play.frames[step][drag]=[Math.min(292,Math.max(8,p.x|0)),Math.min(272,Math.max(8,p.y|0))];place()};
@@ -60,7 +65,7 @@ $('film').addEventListener('click',e=>{const {step:s,at,x}=e.target.dataset,v=$(
 function render(){
  const today=new Date().toLocaleDateString('en-CA'),next=list('fix').find(f=>f.d>=today),h=list('history');
  const w=h.filter(g=>g.us>g.them).length,l=h.filter(g=>g.us<g.them).length;
- $('sum').innerHTML=`<h2>${next?'Next: '+esc(next.o):'No upcoming game'}</h2><p>${next?esc(next.d)+'\n':''}Record from saved games: ${w} wins, ${l} losses</p>`;
+ $('sum').innerHTML=`<h2>${next?'Next: '+esc(next.o):'No upcoming game'}</h2><p>${next?esc(next.d)+'\n':''}Record from saved games: ${w} wins, ${l} losses</p>`+h.slice(-5).reverse().map(g=>`<p>${new Date(g.d).toLocaleDateString()}: ${g.us} to ${g.them}</p>`).join('')+Object.entries(coach.sessions||{}).filter(([d,x])=>d>=today&&x.items.length).sort().map(([d,x])=>`<p>Training ${esc(d)}: ${esc(x.goal)}</p>`).join('');
  if(document.activeElement!=$('goals'))$('goals').value=coach.goals||'';
  $('fixes').innerHTML=list('fix').map(f=>`<article>${esc(f.d)} <strong>${esc(f.o)}</strong><br><button data-sc="${esc(f.o)}">Scout them</button><button data-rm="${f.id}">Remove</button></article>`).join('');
  $('plays').innerHTML='<option value="">Saved plays</option>'+list('plays').map(p=>`<option value="${p.id}"${p.id==play.id?' selected':''}>${esc(p.n)}</option>`).join('');
@@ -79,8 +84,9 @@ $('coach').insertAdjacentHTML('beforeend','<div style="grid-column:1/-1"><button
 const cols=['Player','GP','PTS','REB','AST','STL','BLK','TO','PF','FG%','3P%','FT%'];
 function rows(games){return mine().map(p=>{
  const ev=games.flatMap(g=>g.log).filter(e=>e[0]==p.id),c=k=>ev.filter(e=>e[1]==k).length,n=k=>ev.filter(e=>stats[e[1]][0]==k).reduce((a,e)=>a+stats[e[1]][1],0);
+ const shots=games.filter(g=>!g.box).flatMap(g=>g.log).filter(e=>e[0]==p.id),s=k=>shots.filter(e=>e[1]==k).length;
  const pct=(m,x)=>m+x?Math.round(100*m/(m+x))+'%':'';
- return[p.name,games.filter(g=>g.here[p.id]||g.log.some(e=>e[0]==p.id)).length,n('pts'),n('reb'),n('ast'),n('stl'),n('blk'),n('to'),n('fouls'),pct(c('+2')+c('+3'),c('Miss 2')+c('Miss 3')),pct(c('+3'),c('Miss 3')),pct(c('+1'),c('Miss 1'))]})}
+ return[p.name,games.filter(g=>g.here[p.id]||g.log.some(e=>e[0]==p.id)).length,n('pts'),n('reb'),n('ast'),n('stl'),n('blk'),n('to'),n('fouls'),pct(s('+2')+s('+3'),s('Miss 2')+s('Miss 3')),pct(s('+3'),s('Miss 3')),pct(s('+1'),s('Miss 1'))]})}
 const table=(t,r)=>`<h2 style="padding:8px">${t}</h2><table><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
 function game(){
  let d=0;const pts=[0],marks=[];
@@ -90,8 +96,23 @@ function game(){
  $('box2').innerHTML=table('This game',rows([{log:coach.log,here:coach.here}]))+(list('history').length?table('Season totals',rows(coach.history)):'');
 }
 $('nq').onclick=()=>{coach.log.push(['q','Q']);save();drawCoach()};
+$('train').append($('practice').closest('.group'));$('team2').append($('quick'),$('box2'),$('csv'),$('past'));
+$('box3').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+ const r=f.rows.trim().split('\n').map(l=>l.split(/[,\t]/).map(x=>x.trim()));
+ if(!r.every(x=>x.length==5&&x[0]&&x.slice(1).every(v=>/^\d{1,2}$/.test(v))))return $('bm').textContent='Each line needs a name and four numbers.';
+ const log=[],here={};
+ for(const [name,...n] of r){let p=mine().find(p=>p.name.toLowerCase()==name.toLowerCase());
+  if(!p){p={id:uid()+players.length,name,mine:'on',team:'',pos:'',notes:'',video:''};skills.forEach((_,i)=>p['r'+i]='3');players.push(p)}
+  here[p.id]=true;['+1','+2','+3','Foul'].forEach((k,i)=>{for(let j=0;j<n[i];j++)log.push([p.id,k])})}
+ const us=r.reduce((a,x)=>a+ +x[1]+2*x[2]+3*x[3],0);
+ list('history').push({d:Date.parse(f.d),us,them:+f.t,log,here,box:1});list('games').unshift(`${f.d}: Us ${us}, ${f.o} ${f.t}`);
+ e.target.reset();save();draw();$('bm').textContent=`Saved. Us ${us}, them ${f.t}.`};
+$('gdel').onclick=()=>{if(coach.history?.length){coach.history.pop();coach.games.shift();save();draw()}};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[cols,...rows(list('history'))].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")}"`).join(',')).join('\n')],{type:'text/csv'}));a.download='season.csv';a.click()};
 const end=$('end').onclick;$('end').onclick=()=>{list('history').push({d:Date.now(),us:total(i=>i!='them','pts'),them:total(i=>i=='them','pts'),log:coach.log,here:coach.here});end()};
 const dc=drawCoach;drawCoach=()=>{dc();game()};
 const d1=draw;draw=()=>{d1();render()};
+document.querySelector('#f [name=dplan]').closest('label').insertAdjacentHTML('afterend',[['good','Strengths'],['bad','Weaknesses'],['idp','Development plan']].map(([n,t])=>`<label>${t} <input name="${n}"></label>`).join(''));
+$('gin').insertAdjacentHTML('beforebegin','<label>Or load a CSV file <input type="file" id="gfile" accept=".csv,.txt"></label>');
+$('gfile').onchange=async e=>{if(e.target.files[0])$('gin').value=await e.target.files[0].text()};
 open_();draw();go('home');

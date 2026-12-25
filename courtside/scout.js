@@ -6,7 +6,7 @@ $('scout').insertAdjacentHTML('afterend',`<div id="ops" hidden>
 <details><summary>Add games</summary><p class="sub">One game per line, separated by commas (or paste from Excel):
 date, H or A, their Q1, Q2, Q3, Q4, opponent Q1, Q2, Q3, Q4, then optional made 2s, 3s, free throws</p>
 <textarea id="gin" rows="4" placeholder="2026-11-06,H,15,18,23,15,17,16,14,16,21,7,9"></textarea><button id="gadd" class="primary">Add games</button><button id="gundo">Remove latest</button><p id="gm" role="status"></p></details>
-<div class="group panel">${[['keys','Three to five keys to winning'],['off','Offensive approach'],['def','Defensive approach and matchups'],['sets','Their set plays and tendencies']].map(([k,t])=>`<label>${t}<textarea data-plan="${k}" rows="3"></textarea></label>`).join('')}</div>
+<div class="group panel">${[['keys','Three to five keys to winning'],['off','Offensive approach'],['def','Defensive approach and matchups'],['sets','Their set plays and tendencies'],['five','Starting five and rotation'],['pnr','Ball screen coverage'],['press','Press, zone and press break'],['trans','Transition priorities'],['end','Situations and end of game'],['half','Half-time adjustments and backup plan'],['review','After the game: did the plan work?']].map(([k,t])=>`<label>${t}<textarea data-plan="${k}" rows="3"></textarea></label>`).join('')}</div>
 <button id="pdf">Print or save as PDF</button></div>`);
 document.querySelector('#f label:has([name=pos])').insertAdjacentHTML('afterend',[['num','Jersey number'],['hand','Dominant hand'],['ppg','Points per game'],['threes','Made 3s per game'],['dplan','How to guard them']].map(([n,t])=>`<label>${t} <input name="${n}"></label>`).join(''));
 document.head.insertAdjacentHTML('beforeend',`<style>.q{height:8px;border-radius:4px;background:var(--accent)}.q.a{background:var(--dim)}
@@ -34,7 +34,7 @@ function report(){
   h+=q.map(([a,b],i)=>`<p>Q${i+1}: scored ${f1(a)}, conceded ${f1(b)}</p><div class="q" style="width:${100*a/max}%"></div><div class="q a" style="width:${100*b/max}%"></div>`).join('');
   h+=`<p><b>From your numbers:</b> they score most in Q${best+1} (${f1(q[best][0])}) and concede most in Q${leak+1} (${f1(q[leak][1])}).</p>`;
  }else h+='<p>No games yet. Add them below.</p>';
- h+=ps.map(p=>`<p><b>#${esc(p.num||'?')} ${esc(p.name)}</b> ${esc([p.pos,p.hand&&p.hand+' hand',p.ppg&&p.ppg+' PPG',p.threes&&p.threes+' threes a game'].filter(Boolean).join(', '))}\n${esc([p.notes,p.dplan&&'Guard: '+p.dplan].filter(Boolean).join('\n'))}</p>`).join('')||'<p class="sub">To add personnel, save players with this team name.</p>';
+ h+=ps.map(p=>`<p><b>#${esc(p.num||'?')} ${esc(p.name)}</b> ${esc([p.pos,p.hand&&p.hand+' hand',p.ppg&&p.ppg+' PPG',p.threes&&p.threes+' threes a game'].filter(Boolean).join(', '))}\n${esc([p.notes,p.good&&'Strengths: '+p.good,p.bad&&'Weaknesses: '+p.bad,p.dplan&&'Guard: '+p.dplan].filter(Boolean).join('\n'))}</p>`).join('')||'<p class="sub">To add personnel, save players with this team name.</p>';
  $('rep').innerHTML=h+'</div>';
 }
 let tab;
