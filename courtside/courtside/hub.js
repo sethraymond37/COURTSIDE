@@ -41,6 +41,8 @@ const moveTo=({pos,ball})=>{pos.forEach(([x,y],i)=>tokens[i].style.transform=`tr
 function paths(p,n){const s=stateAt(p,n).pos,e=stateAt(p,n+1).pos;return p.steps[n].map(q=>{const[a,b]=s[q.p],[c,d]=q.t=='pass'||q.t=='hand'?e[q.to]:q.t=='shot'?[150,34]:[q.x,q.y],r=Math.atan2(d-b,c-a),end=(t,l)=>`${c+l*Math.cos(r+t)},${d+l*Math.sin(r+t)}`;return`<path fill="none" d="M${a} ${b}L${c} ${d}" stroke-dasharray="${{pass:'9 6',drib:'2 5',hand:'14 4 3 4',shot:'3 3'}[q.t]||''}"/>`+(q.t=='screen'?`<path d="M${end(1.57,12)}L${end(-1.57,12)}"/>`:`<polygon points="${c},${d} ${end(2.6,11)} ${end(-2.6,11)}"/>`)}).join('')}
 const noAnim=()=>tokens.forEach(t=>t.style.transition='');
 function place(){clearInterval(anim);noAnim();moveTo(stateAt(play,step));$('ink').innerHTML=paths(play,step);$('steps').innerHTML=play.steps.map((_,i)=>`<button data-s="${i}"${i==step?' class="primary"':''}>Step ${i+1}</button>`).join('')}
+// slide players and ball from where the last step started to where it ended
+function glide(){noAnim();moveTo(stateAt(play,step-1));$('court').getBoundingClientRect();tokens.forEach(t=>t.style.transition='transform .9s');moveTo(stateAt(play,step))}
 function open_(p){play=p?structuredClone(p):blank();if(!play.steps)Object.assign(play,{start:play.frames[0].slice(0,10),ball:0,steps:[[]]});step=0;$('pname').value=play.n||'';$('pnote').value=play.note||'';$('pcat').value=play.cat||'';place()}
 const courtPt=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('court').getScreenCTM().inverse());return[Math.min(292,Math.max(8,p.x|0)),Math.min(272,Math.max(8,p.y|0))]};
 const near=([x,y],pos,not)=>pos.findIndex(([a,b],i)=>i!=not&&Math.hypot(a-x,b-y)<22);
@@ -54,8 +56,8 @@ $('court').onpointerup=e=>{const t=$('tool').value,p=drag;drag=null;if(p==null)r
 $('court').onpointercancel=()=>drag=null;
 $('form5').onchange=e=>{if(e.target.value){play.start=setup(e.target.value);play.ball=0;play.steps=[[]];step=0;e.target.value='';place()}};
 $('flip').onclick=()=>{play.start.forEach(a=>a[0]=300-a[0]);play.steps.flat().forEach(a=>a.x=300-a.x);place()};
-$('steps').onclick=e=>{if(e.target.dataset.s){step=+e.target.dataset.s;place()}};
-$('sadd').onclick=()=>{play.steps.splice(++step,0,[]);place()};
+$('steps').onclick=e=>{if(e.target.dataset.s){const next=+e.target.dataset.s==step+1;step=+e.target.dataset.s;place();if(next)glide()}};
+$('sadd').onclick=()=>{play.steps.splice(++step,0,[]);place();glide()};
 $('sdel').onclick=()=>{if(play.steps.length>1){play.steps.splice(step,1);step=Math.max(0,step-1)}else play.steps=[[]];place()};
 $('sundo').onclick=()=>{play.steps[step].pop();place()};
 $('run').onclick=()=>{step=0;place();let going=false;anim=setInterval(()=>{if(!going){tokens.forEach(t=>t.style.transition='transform .9s');$('ink').innerHTML=paths(play,step);moveTo(stateAt(play,step+1));going=true}else if(step<play.steps.length-1){step++;going=false;$('ink').innerHTML=paths(play,step)}else clearInterval(anim)},1000)};
