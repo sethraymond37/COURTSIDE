@@ -205,7 +205,7 @@ async function run(){
  const {data:row,error}=await db.from('books').select('data,rev').maybeSingle();
  if(error)throw error;
  if(row&&row.rev!==meta.rev){
-  const mine=meta.dirty&&(players.length||Object.keys(coach.log||[]).length||coach.games?.length||coach.practice||coach.game);
+  const mine=meta.dirty&&(players.length||Object.keys(coach.log||[]).length||coach.games?.length||coach.practice||coach.game||coach.opps||coach.plays||coach.drills||coach.film||coach.fix||coach.history||coach.goals);
   if(mine&&confirm('This account changed on another device. OK keeps what is on this device. Cancel uses the other copy.'))meta.rev=row.rev;
   else{players=row.data.players;coach=row.data.coach;meta={uid:user.id,rev:row.rev};picked.clear();$('f').reset();localStorage.setItem('players',JSON.stringify(players));localStorage.setItem('coach',JSON.stringify(coach));keep();draw()}
  }
@@ -248,3 +248,5 @@ addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>sync());
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 </script>
+<script src="scout.js"></script>
+<script src="hub.js"></script>
