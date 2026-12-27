@@ -34,3 +34,31 @@ async function ask(t,video){
  // an old function would ignore the video and make things up
  return video&&!data.watched?{error:'Update the coach function in Supabase first.'}:data;
 }
+
+// AI builds a practice session from the scout
+$('train').insertAdjacentHTML('afterbegin','<div class="group panel"><h2>AI training plan</h2><label>Opponent <select id="topp"></select></label><label>Minutes <input id="tmin" type="number" value="60" min="20" max="180"></label><button id="tai" class="primary">Build from scout</button><p id="tm" role="status"></p></div>');
+function opponents(){
+ const v=$('topp').value||list('fix').find(f=>f.d>=new Date().toLocaleDateString('en-CA'))?.o.toLowerCase();
+ $('topp').innerHTML=Object.entries(coach.opps||{}).map(([k,o])=>`<option value="${esc(k)}">${esc(o.name)}</option>`).join('')||'<option value="">Scout a team first</option>';
+ if(coach.opps?.[v])$('topp').value=v;
+}
+$('tai').onclick=async()=>{
+ const o=coach.opps?.[$('topp').value],say=m=>$('tm').textContent=m,mins=+$('tmin').value||60,date=$('sdate').value;
+ if(!o)return say('Scout a team first.');
+ const them=players.filter(p=>hzSame(p.team||'',o.name)),film=filmData(o.name);
+ if(!o.games.length&&!them.length&&!Object.values(o.plan).join('').trim()&&!film.films.some(f=>f.coachTags.length||f.scoring.length))return say('There is nothing in this scout yet. Add games, players, a game plan or film tags.');
+ const note=p=>({number:p.num,position:p.pos,notes:p.notes,strengths:p.good,weaknesses:p.bad,guard:p.dplan,development:p.idp});
+ const data={opponent:o.name,theirGames:o.games,gamePlan:o.plan,theirPlayers:them.map(note),film,ourPlayers:mine().map(note),ourResults:list('games').slice(0,5),ourDrills:list('drills').filter(d=>!d.ai).map(d=>d.n)};
+ $('tai').disabled=true;say('Building the session…');
+ const r=await ask(`You are an assistant basketball coach. Build a ${mins} minute training session for an under 18 team to prepare for this opponent, using only the data below about both teams. Each drill must say in its cues which part of the scout it prepares for. Never invent statistics. If the scout is thin, work on our own weaknesses. Reply with JSON only: {"goal":"one sentence","drills":[{"name":"","category":"","minutes":10,"cues":"how to run it and why"}]}\n${JSON.stringify(data)}`);
+ $('tai').disabled=false;
+ if(!r.answer)return say(r.error);
+ let plan;try{plan=JSON.parse(r.answer.match(/\{[\s\S]*\}/)[0]);if(!plan.drills.length)throw 0}catch{return say('The AI reply could not be read. Press again.')}
+ const s=(coach.sessions??={})[date]??={goal:'',items:[],here:{}},ai=id=>list('drills').find(d=>d.id==id)?.ai;
+ // replace the last AI plan for this date, keep drills added by hand
+ s.items=s.items.filter(id=>!ai(id));
+ plan.drills.forEach((d,i)=>{const id=uid()+i;list('drills').push({id,n:String(d.name),c:String(d.category),m:Math.round(d.minutes)||5,q:String(d.cues),ai:1});s.items.push(id)});
+ const used=Object.values(coach.sessions).flatMap(x=>x.items);coach.drills=coach.drills.filter(d=>!d.ai||used.includes(d.id));
+ s.goal=String(plan.goal||'');save();render();say(`Added to the session for ${date}. Check it before you run it.`);
+};
+const tg=go;go=p=>{tg(p);if(p=='train')opponents()};
