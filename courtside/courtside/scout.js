@@ -34,7 +34,7 @@ function report(){
   if(g4.length)h+=q.map(([a,b],i)=>`<p>Q${i+1}: scored ${f1(a)}, conceded ${f1(b)}</p><div class="q" style="width:${100*a/max}%"></div><div class="q a" style="width:${100*b/max}%"></div>`).join('');
   if(g4.length)h+=`<p><b>From your numbers:</b> they score most in Q${best+1} (${f1(q[best][0])}) and concede most in Q${leak+1} (${f1(q[leak][1])}).</p>`;
  }else h+='<p>No games yet. Add them below.</p>';
- h+=ps.map(p=>`<p><b>#${esc(p.num||'?')} ${esc(p.name)}</b> ${esc([p.pos,p.hand&&p.hand+' hand',p.ppg&&p.ppg+' PPG',p.threes&&p.threes+' threes a game'].filter(Boolean).join(', '))}\n${esc([p.notes,p.good&&'Strengths: '+p.good,p.bad&&'Weaknesses: '+p.bad,p.dplan&&'Guard: '+p.dplan].filter(Boolean).join('\n'))}</p>`).join('')||'<p class="sub">To add personnel, save players with this team name.</p>';
+ h+=ps.map(p=>`<p><b>#${esc(p.num||'?')} ${esc(p.name)}</b> ${esc([p.pos,p.ht,p.hand&&p.hand+' hand',p.ppg&&p.ppg+' PPG',p.threes&&p.threes+' threes a game'].filter(Boolean).join(', '))}\n${esc([p.notes,p.good&&'Offensive strengths: '+p.good,p.bad&&'Offensive weaknesses: '+p.bad,p.dgood&&'Defensive strengths: '+p.dgood,p.dbad&&'Defensive weaknesses: '+p.dbad,p.dplan&&'Guard: '+p.dplan].filter(Boolean).join('\n'))}</p>`).join('')||'<p class="sub">To add personnel, save players with this team name.</p>';
  $('rep').innerHTML=h+'</div>';
 }
 let tab;

@@ -16,12 +16,18 @@ function scoutMore(){
  if(s.length)h+=`<p>Made a game (${s.length} games): ${['twos','threes','free throws'].map((n,i)=>f1(avg(s.map(x=>x.s[i])))+' '+n).join(', ')}</p>`;
  const ps=players.filter(p=>hzSame(p.team||'',t)&&+p.ppg>0).sort((a,b)=>b.ppg-a.ppg),pc=n=>Math.round(100*n/ppg)+'%';
  if(ps.length&&ppg)h+=`<p>Top three scorers make ${pc(sum(ps.slice(0,3).map(p=>+p.ppg)))} of their points\n${esc(ps.map(p=>`${p.name}: ${pc(p.ppg)}`).join('\n'))}</p>`;
- const by={};
- for(const f of films(t)){let q=0;const pts={},ev=list('pbp').filter(e=>e.vid==f.id&&e.side!='1').sort((a,b)=>a.at-b.at),team=sum(ev.map(e=>e.pts||0));
-  for(const e of ev){if(e.side=='q'){q=Math.min(3,q+1);continue}if(!e.who)continue;const r=by[e.who]??={g:[],m:[0,0,0],q:[0,0,0,0]};pts[e.who]=(pts[e.who]||0)+e.pts;r.m[e.pts-1]++;r.q[q]+=e.pts}
-  for(const w in pts)by[w].g.push([pts[w],team])}
+ const by={},st={lead:[0,0],trail:[0,0],gaps:[],runs:[0,0],con:0,ft:0,win:[],loss:[],n:0};
+ for(const f of films(t)){let q=0,run=0,side,last,prev;const s=[0,0],pts={},ev=list('pbp').filter(e=>e.vid==f.id).sort((a,b)=>a.at-b.at),team=sum(ev.filter(e=>e.side=='0').map(e=>e.pts));
+  for(const e of ev){if(e.side=='q'){q=Math.min(3,q+1);continue}
+   const i=+e.side,d=s[0]-s[1],close=q==3&&Math.abs(d)<=5;if(d)st[d>0?'lead':'trail'][i]+=e.pts;
+   if(i&&side===1)st.con++;run=i===side?run+e.pts:e.pts;side=i;st.runs[i]=Math.max(st.runs[i],run);s[i]+=e.pts;
+   if(i)continue;if(last!=null)st.gaps.push(e.at-last);last=e.at;if(close&&e.pts==1)st.ft++;if(!e.who){prev=0;continue}
+   const r=by[e.who]??={g:[],m:[0,0,0],q:[0,0,0,0],run:0,best:0,cl:0};pts[e.who]=(pts[e.who]||0)+e.pts;r.m[e.pts-1]++;r.q[q]+=e.pts;
+   r.run=prev==e.who?r.run+1:1;r.best=Math.max(r.best,r.run);prev=e.who;if(close)r.cl+=e.pts}
+  for(const w in pts)by[w].g.push([pts[w],team]);if(s[0]+s[1]){st.n++;(s[0]>s[1]?st.win:st.loss).push(s[0])}}
+ if(st.n)h+=`<p><b>From tagged film (${st.n} games)</b>\nBest run ${st.runs[0]}-0, worst run against ${st.runs[1]}-0\nBack-to-back scores against: ${f1(st.con/st.n)} a game\nWhile leading: scored ${st.lead[0]}, conceded ${st.lead[1]}. While trailing: scored ${st.trail[0]}, conceded ${st.trail[1]}\nVideo time between their scores: ${mmss(avg(st.gaps)|0)} on average, longest ${mmss(Math.max(0,...st.gaps)|0)}\nFree throws in close fourth quarters: ${st.ft}\nAverage score in wins ${st.win.length?f1(avg(st.win)):'-'}, in losses ${st.loss.length?f1(avg(st.loss)):'-'}</p>`;
  const rs=Object.entries(by);
- if(rs.length)h+=`<h2>Player scoring from film</h2><div class="wide"><table><tr>${['Player','Films','PPG','High','Last 3','FT, 2s, 3s made','Share','Q1 to Q4'].map(c=>`<th>${c}</th>`).join('')}</tr>${rs.map(([w,r])=>`<tr>${[w,r.g.length,f1(avg(r.g.map(x=>x[0]))),Math.max(...r.g.map(x=>x[0])),f1(avg(r.g.slice(0,3).map(x=>x[0]))),r.m.join(', '),Math.round(100*sum(r.g.map(x=>x[0]))/sum(r.g.map(x=>x[1])))+'%',r.q.join(', ')].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+ if(rs.length)h+=`<h2>Player scoring from film</h2><div class="wide"><table><tr>${['Player','Films','PPG','High','Last 3','FT, 2s, 3s made','Share','Q1 to Q4','Scores in a row','Close Q4 points'].map(c=>`<th>${c}</th>`).join('')}</tr>${rs.map(([w,r])=>`<tr>${[w,r.g.length,f1(avg(r.g.map(x=>x[0]))),Math.max(...r.g.map(x=>x[0])),f1(avg(r.g.slice(0,3).map(x=>x[0]))),r.m.join(', '),Math.round(100*sum(r.g.map(x=>x[0]))/sum(r.g.map(x=>x[1])))+'%',r.q.join(', '),r.best,r.cl].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
  $('smore').innerHTML=h;$('smore').hidden=!h;
 }
 $('on').addEventListener('input',scoutMore);$('last').addEventListener('change',scoutMore);
@@ -65,3 +71,8 @@ $('rot').onchange=e=>{const [id,q]=(e.target.dataset.rq||'').split(',');if(!q||!
 $('on').addEventListener('input',rot);
 const d8=draw;draw=()=>{d8();rot();$('tsel').innerHTML=[teamNow(),...Object.keys(coach.teams||{})].sort().map(t=>`<option${t==teamNow()?' selected':''}>${esc(t)}</option>`).join('')};
 draw();
+// player height and defensive notes
+$('f').querySelector('[name=pos]').closest('label').insertAdjacentHTML('afterend','<label>Height <input name="ht"></label>');
+for(const [n,t] of [['good','Offensive strengths'],['bad','Offensive weaknesses']])$('f').querySelector(`[name=${n}]`).previousSibling.textContent=t+' ';
+$('f').querySelector('[name=bad]').closest('label').insertAdjacentHTML('afterend','<label>Defensive strengths <input name="dgood"></label><label>Defensive weaknesses <input name="dbad"></label>');
+const ask8=ask;ask=(t,v)=>ask8(v?t:t+'\nMore player details: '+JSON.stringify(players.filter(p=>p.ht||p.dgood||p.dbad).map(p=>({name:p.name,height:p.ht,defensiveStrengths:p.dgood,defensiveWeaknesses:p.dbad}))),v);
