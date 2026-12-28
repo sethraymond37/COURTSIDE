@@ -50,3 +50,18 @@ async function staff(){
 $('staff').onsubmit=async e=>{e.preventDefault();await db.from('members').insert({email:e.target.elements.e.value.trim().toLowerCase()});e.target.reset();staff()};
 $('slist').onclick=async e=>{const r=e.target.dataset.rm;if(r){await db.from('members').delete().eq('book',user.id).eq('email',r);staff()}};
 if(book)staff();
+// more than one team: other teams are kept in coach.teams and swapped in
+$('home').insertAdjacentHTML('afterbegin','<div class="bar"><select id="tsel" aria-label="Team"></select><input id="tnew" placeholder="New team name" aria-label="New team name"><button id="tmadd">Add team</button></div>');
+const teamNow=()=>coach.team||'My team';
+function swap(name){stop();const {teams={},team,...rest}=coach;teams[teamNow()]={players,coach:rest};const n=teams[name]||{players:[],coach:{}};delete teams[name];
+ players=n.players;coach={...n.coach,teams,team:name};picked.clear();$('f').reset();save();open_();draw()}
+$('tsel').onchange=e=>swap(e.target.value);
+$('tmadd').onclick=()=>{const n=$('tnew').value.trim();if(n&&n!=teamNow()&&!coach.teams?.[n]){$('tnew').value='';swap(n)}};
+// rotation planner in the game plan
+document.querySelector('[data-plan=five]').closest('label').insertAdjacentHTML('afterend','<div id="rot" class="wide"></div>');
+function rot(){const t=team(),r=coach.opps?.[key()]?.rot||{},n=[0,1,2,3].map(q=>mine().filter(p=>r[p.id]?.[q]).length);$('rot').hidden=!t;
+ $('rot').innerHTML=`<b>Rotation plan</b><table><tr><th>Player</th>${n.map((c,q)=>`<th>Q${q+1} (${c})</th>`).join('')}</tr>${mine().map(p=>`<tr><td>${esc(p.name)}</td>${[0,1,2,3].map(q=>`<td><input type="checkbox" data-rq="${p.id},${q}"${r[p.id]?.[q]?' checked':''}></td>`).join('')}</tr>`).join('')}</table>`}
+$('rot').onchange=e=>{const [id,q]=(e.target.dataset.rq||'').split(',');if(!q||!team())return;((rec().rot??={})[id]??=[])[q]=e.target.checked;save();rot()};
+$('on').addEventListener('input',rot);
+const d8=draw;draw=()=>{d8();rot();$('tsel').innerHTML=[teamNow(),...Object.keys(coach.teams||{})].sort().map(t=>`<option${t==teamNow()?' selected':''}>${esc(t)}</option>`).join('')};
+draw();
