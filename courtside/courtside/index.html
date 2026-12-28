@@ -196,14 +196,15 @@ $('restore').onclick=()=>{
 draw();
 
 // account and sync
-let meta={},changes=0,timer,queue=Promise.resolve(),db,user;
+let meta={},changes=0,timer,queue=Promise.resolve(),db,user,book;
 try{meta=JSON.parse(localStorage.getItem('meta'))||{}}catch{}
 function keep(){try{localStorage.setItem('meta',JSON.stringify(meta))}catch{}}
 const say=t=>$('sync').textContent=t,sync=()=>queue=queue.then(run).catch(()=>say('Not synced yet. Changes are kept on this device.'));
 async function run(){
  if(!user)return;
- const {data:row,error}=await db.from('books').select('data,rev').maybeSingle();
+ const {data:row,error}=await db.from('books').select('data,rev').eq('user_id',book).maybeSingle();
  if(error)throw error;
+ if(!row&&book!=user.id)throw new Error('no book');
  if(row&&row.rev!==meta.rev){
   const mine=meta.dirty&&(players.length||Object.keys(coach.log||[]).length||coach.games?.length||coach.practice||coach.game||coach.opps||coach.plays||coach.drills||coach.film||coach.fix||coach.history||coach.goals||coach.ladder||coach.kf||coach.ka||coach.min||coach.shots||coach.ai||coach.vshots||coach.tally||coach.seasons||coach.pbp||coach.videos);
   if(mine&&confirm('This account changed on another device. OK keeps what is on this device. Cancel uses the other copy.'))meta.rev=row.rev;
@@ -212,19 +213,22 @@ async function run(){
  if(!row)meta.rev=0;
  if(!row||meta.dirty){
   const n=changes,rev=(meta.rev||0)+1,body={data:{players,coach},rev};
-  const res=await(row?db.from('books').update(body).eq('user_id',user.id).eq('rev',meta.rev):db.from('books').insert(body)).select('rev');
+  const res=await(row?db.from('books').update(body).eq('user_id',book).eq('rev',meta.rev):db.from('books').insert(body)).select('rev');
   if(res.error||!res.data.length)throw res.error||new Error('changed');
   meta.rev=rev;meta.dirty=changes!==n;keep();
   if(meta.dirty)timer=setTimeout(sync,800);
  }
  say('Synced');
 }
-function enter(u){
+async function enter(u){
  user=u;$('login').hidden=!!u;document.querySelector('main').hidden=!u;
  if(!u)return;
- if(meta.uid&&meta.uid!==u.id){players=[];coach={};meta={};draw()}
- if(!meta.uid){meta={uid:u.id,dirty:true};keep()}
- sync();
+ // staff open the head coach's book
+ const {data:m,error}=await db.from('members').select('book').eq('email',u.email.toLowerCase()).limit(1);
+ book=error?meta.uid||u.id:m[0]?.book||u.id;
+ if(meta.uid&&meta.uid!==book){players=[];coach={};meta={};draw()}
+ if(!meta.uid){meta={uid:book,dirty:book==u.id};keep()}
+ sync();window.staff?.();
 }
 try{
  db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);

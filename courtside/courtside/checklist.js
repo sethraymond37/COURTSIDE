@@ -40,3 +40,13 @@ const op7=open_;open_=p=>{op7(p);$('pfilm').value=play.film||'';pw()};
 const d7=draw;draw=()=>{d7();scoutMore();hf()};
 const go7=go;go=p=>{go7(p);scoutMore();hf()};
 open_();draw();go('home');
+// staff: the head coach shares this book by email
+$('home').insertAdjacentHTML('beforeend','<form id="staff" class="group panel"><h2>Staff</h2><div id="slist"></div><div class="bar"><input name="e" type="email" placeholder="Staff email" aria-label="Staff email" required><button class="primary">Add</button></div></form>');
+async function staff(){
+ $('staff').hidden=book!=user.id;if(book!=user.id)return;
+ const {data}=await db.from('members').select('email').eq('book',user.id);
+ $('slist').innerHTML=(data||[]).map(m=>`<p>${esc(m.email)} <button type="button" data-rm="${esc(m.email)}">Remove</button></p>`).join('')||'<p class="sub">Only you so far.</p>';
+}
+$('staff').onsubmit=async e=>{e.preventDefault();await db.from('members').insert({email:e.target.elements.e.value.trim().toLowerCase()});e.target.reset();staff()};
+$('slist').onclick=async e=>{const r=e.target.dataset.rm;if(r){await db.from('members').delete().eq('book',user.id).eq('email',r);staff()}};
+if(book)staff();
