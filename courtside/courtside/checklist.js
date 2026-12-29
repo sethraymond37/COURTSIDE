@@ -102,17 +102,25 @@ $('mu').onclick=e=>{if(e.target.id!='muauto')return;const t=team(),th=players.fi
 $('on').addEventListener('input',mu);
 const d10=draw;draw=()=>{d10();mu()};
 draw();
-// plan from their team numbers and our own scouts, for teams with no player scouts
-$('rot').insertAdjacentHTML('beforebegin','<div id="auto" class="group panel"></div>');
-function auto(){const t=team(),g=(coach.opps?.[key()]?.games||[]).slice(0,+$('last').value),us=mine();$('auto').hidden=!t||!g.length||us.length<5;if($('auto').hidden)return;
- const s=g.filter(x=>x.s),pts=[2,3,1].map((v,i)=>v*sum(s.map(x=>x.s[i]))),tot=sum(pts)||1,three=pts[1]/tot,two=pts[0]/tot,g4=g.filter(x=>x.f.length==4),q=[0,1,2,3].map(i=>[avg(g4.map(x=>x.f[i])),avg(g4.map(x=>x.a[i]))]),ppg=avg(g.map(x=>sum(x.f))),pa=avg(g.map(x=>sum(x.a)));
- const w={2:1+2*three,3:1+2*two,0:pa>ppg?1.5:1,1:1,4:1},rate=p=>Object.entries(w).reduce((a,[i,v])=>a+v*(+p['r'+i]||3),0),five=[...us].sort((a,b)=>rate(b)-rate(a)).slice(0,5),f=[];
- if(s.length)f.push(three>=.3?`${Math.round(100*three)}% of their points are threes: close out hard and run shooters off the line. The five leans on defence.`:`${Math.round(100*two)}% of their points are twos: wall up the paint and box out. The five leans on defence and rebounding.`);
- if(g4.length){const b=q.findIndex(x=>x[0]==Math.max(...q.map(y=>y[0]))),l=q.findIndex(x=>x[1]==Math.max(...q.map(y=>y[1])));f.push(`They score most in Q${b+1}: have your best defenders on court then.`,`They concede most in Q${l+1}: push the pace in that quarter.`)}
- if(pa>ppg)f.push(`They give up ${f1(pa)} points a game, more than they score: shooters get extra weight.`);
- const z=Object.entries(filmData(t).shotsMadeAndTaken.byZone).sort((a,b)=>b[1][1]-a[1][1])[0];if(z)f.push(`On film they shoot most from ${z[0]} (${z[1][0]} of ${z[1][1]} made).`);
- $('auto').innerHTML=`<h2>Plan from their numbers</h2><p class="sub">From ${g.length} of their games and your own player scouts.</p><p>${esc(f.join('\n')||'Add made 2s, 3s and free throws or quarter scores to their games for more.')}</p><p><b>Suggested five:</b> ${esc(five.map(nm).join(', '))}</p><button type="button" id="ause">Use this five</button>`;
- $('ause').onclick=()=>{const x=document.querySelector('[data-plan=five]');x.value=five.map(p=>p.name).join(', ');x.dispatchEvent(new Event('input',{bubbles:true}))}}
-$('on').addEventListener('input',auto);$('last').addEventListener('change',auto);
+// AI writes the whole game plan from our scouts and everything saved on this team
+$('rot').insertAdjacentHTML('beforebegin','<div id="auto" class="group panel"><h2>AI game plan</h2><p class="sub">Writes the whole plan from your player scouts and everything saved on this team. Check it before you use it.</p><button type="button" id="aigo" class="primary">Write game plan</button><button type="button" id="aiundo" hidden>Undo AI plan</button><p id="aim" role="status"></p></div>');
+let undo;const auto=()=>$('auto').hidden=!team();
+$('aigo').onclick=async()=>{const t=team(),o=rec(),say=m=>$('aim').textContent=m,them=players.filter(p=>!p.mine&&hzSame(p.team||'',t)),txt=v=>Array.isArray(v)?v.join('\n'):String(v);
+ const note=p=>({id:p.id,number:p.num,position:p.pos,height:p.ht,hand:p.hand,ppg:p.ppg,ratings:Object.fromEntries(skills.map((s,i)=>[s,p['r'+i]])),notes:p.notes,offStrengths:p.good,offWeaknesses:p.bad,defStrengths:p.dgood,defWeaknesses:p.dbad,howToGuard:p.dplan});
+ if(mine().length<5)return say('Add at least five of your players first.');
+ const data={opponent:t,theirGames:o.games,theirFilm:filmData(t),theirPlayers:them.map(note),ourPlayers:mine().map(note),ourResults:list('games').slice(0,5),ourPlaybook:list('plays').map(p=>p.n),ladder:coach.ladder};
+ $('aigo').disabled=true;say('Writing the plan…');
+ const r=await ask(`You are an assistant basketball coach for an under 18 team. Write a full game plan against ${t} using only the data below. Never invent statistics, and say in keys when the data is thin. Pick players only by their id. Reply with JSON only: {"keys":"3 to 5 numbered keys to winning","off":"offensive approach, naming plays from ourPlaybook where they fit","def":"defensive approach","sets":"their likely sets and tendencies","pnr":"ball screen coverage","press":"press, zone and press break","trans":"transition","end":"end of game","half":"half-time adjustments and backup plan","five":["5 of our ids"],"rotation":{"our id":[true,true,false,true]},"matchups":{"their id":"our id"}}\n${JSON.stringify(data)}`);
+ $('aigo').disabled=false;if(!r.answer)return say(r.error);
+ let a;try{a=JSON.parse(r.answer.match(/\{[\s\S]*\}/)[0])}catch{return say('The AI reply could not be read. Press again.')}
+ const ours=new Set(mine().map(p=>p.id)),five=(a.five||[]).filter(id=>ours.has(id)),rot=Object.entries(a.rotation||{}).filter(([id])=>ours.has(id)),mu=Object.entries(a.matchups||{}).filter(([x,y])=>them.some(p=>p.id==x)&&ours.has(y));
+ undo={plan:{...o.plan},rot:o.rot,mu:o.mu};
+ for(const k of ['keys','off','def','sets','pnr','press','trans','end','half'])if(a[k])o.plan[k]=txt(a[k]);
+ if(five.length)o.plan.five=five.map(id=>players.find(p=>p.id==id).name).join(', ');
+ if(rot.length)o.rot=Object.fromEntries(rot.map(([id,q])=>[id,[0,1,2,3].map(i=>!!q?.[i])]));
+ if(mu.length)o.mu=Object.fromEntries(mu);
+ save();draw();$('aiundo').hidden=false;say('Done. Check every box and change what you like.')};
+$('aiundo').onclick=()=>{if(!undo)return;Object.assign(rec(),undo);undo=null;$('aiundo').hidden=true;save();draw();$('aim').textContent='Your earlier plan is back.'};
+$('on').addEventListener('input',auto);
 const d11=draw;draw=()=>{d11();auto()};
 draw();
