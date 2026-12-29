@@ -79,3 +79,14 @@ const ask8=ask;ask=(t,v)=>ask8(v?t:t+'\nMore player details: '+JSON.stringify(pl
 // number when adding a player to your team
 $('quick').elements.n.insertAdjacentHTML('beforebegin','<input name="num" placeholder="#" aria-label="Jersey number" style="flex:0 0 72px">');
 const qa=$('quick').onsubmit;$('quick').onsubmit=e=>{const n=e.target.elements.num.value.trim();qa(e);if(n){players.at(-1).num=n;save();draw()}};
+// read-only view of a whole player scout
+document.body.insertAdjacentHTML('beforeend','<dialog id="pview" class="glass" aria-label="Player scout"><div id="pvb"></div><button id="pvedit">Edit</button><button id="pvshut" class="primary">Close</button></dialog>');
+function pview(id){const p=players.find(x=>x.id==id);if(!p)return;$('pvedit').dataset.edit=id;
+ const rows=[...$('f').elements].filter(e=>e.name&&!['name','num','team','pos','mine','video','notes'].includes(e.name)&&!/^r\d$/.test(e.name)&&p[e.name]).map(e=>`<div><span class="sub">${esc(e.closest('label').firstChild.textContent.trim())}</span><p style="margin:2px 0 12px">${esc(p[e.name])}</p></div>`).join('');
+ $('pvb').innerHTML=`<h2>${esc(nm(p))}</h2><p class="sub">${esc([p.pos,p.team||(p.mine&&'My team')].filter(Boolean).join(', '))}</p><div class="ratings">${skills.map((s,i)=>`<div>${s} <b>${esc(p['r'+i])}</b></div>`).join('')}</div>${rows}${p.notes?`<div><span class="sub">Notes</span><p style="margin:2px 0 12px">${esc(p.notes)}</p></div>`:''}${/^https?:/i.test(p.video)?`<a href="${esc(p.video)}" target="_blank" rel="noopener">Watch video</a><br>`:''}`;
+ $('pview').showModal()}
+$('list').addEventListener('click',e=>{const v=e.target.closest('[data-view]')?.dataset.view;if(v)pview(v)});
+$('pvshut').onclick=()=>$('pview').close();
+$('pvedit').onclick=e=>{$('pview').close();[...$('list').querySelectorAll('[data-edit]')].find(b=>b.dataset.edit==e.target.dataset.edit)?.click()};
+const d9=draw;draw=()=>{d9();$('list').querySelectorAll('article').forEach(a=>{const b=a.querySelector('[data-edit]');if(b){Object.assign(a.querySelector('strong'),{title:'View scout'}).dataset.view=b.dataset.edit;a.querySelector('strong').style.cursor='pointer';b.insertAdjacentHTML('beforebegin',`<button class="primary" data-view="${b.dataset.edit}">View scout</button>`)}})};
+draw();
