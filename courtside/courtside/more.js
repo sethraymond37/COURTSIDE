@@ -22,7 +22,7 @@ function more(){
  const all=h.reduce((a,g)=>a+g.us,0);
  $('form').innerHTML='<h2 style="padding:8px">Player form</h2><table><tr><th>Player</th><th>Season high</th><th>Last 3 avg</th><th>Share of points</th><th>Fouls a game</th></tr>'+rows2(mine().map(p=>{
   const gs=h.filter(g=>g.here[p.id]||g.log.some(e=>e[0]==p.id)),sumOf=(g,k)=>g.log.filter(e=>e[0]==p.id&&stats[e[1]]?.[0]==k).reduce((a,e)=>a+stats[e[1]][1],0),pts=gs.map(g=>sumOf(g,'pts')),l=pts.slice(-3);
-  return[p.name,pts.length?Math.max(...pts):'-',l.length?(l.reduce((a,b)=>a+b,0)/l.length).toFixed(1):'-',all?Math.round(100*pts.reduce((a,b)=>a+b,0)/all)+'%':'-',gs.length?(gs.reduce((a,g)=>a+sumOf(g,'fouls'),0)/gs.length).toFixed(1):'-']}))+'</table>';
+  return[nm(p),pts.length?Math.max(...pts):'-',l.length?(l.reduce((a,b)=>a+b,0)/l.length).toFixed(1):'-',all?Math.round(100*pts.reduce((a,b)=>a+b,0)/all)+'%':'-',gs.length?(gs.reduce((a,g)=>a+sumOf(g,'fouls'),0)/gs.length).toFixed(1):'-']}))+'</table>';
  $('old').innerHTML=list('seasons').map(s=>`<p>${esc(s.name)}: ${s.history.filter(g=>g.us>g.them).length} wins, ${s.history.filter(g=>g.us<g.them).length} losses</p>`).join('');
  const o=coach.opps?.[$('on').value.trim().toLowerCase()],g=o?.games||[],diff=g.map(x=>x.f.reduce((a,b)=>a+b,0)-x.a.reduce((a,b)=>a+b,0)),mean=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'-',scored=g.map(x=>x.f.reduce((a,b)=>a+b,0));
  const h2h=o?list('games').filter(t=>t.toLowerCase().includes(o.name.toLowerCase())):[];

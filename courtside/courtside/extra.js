@@ -22,8 +22,8 @@ for(const [id,k] of [['ladder','ladder'],['kf','kf'],['ka','ka']])$(id).oninput=
 function extra(){
  const ps=mine(),h=list('history'),name=id=>ps.find(p=>p.id==id)?.name||'?';
  $('clock').textContent=mmss(coach.clock||0);$('touts').textContent=` ${coach.to||0} used`;
- $('court5').innerHTML=`<p>On court (${on().length})</p>`+ps.map(p=>`<label><input type="checkbox" data-on="${p.id}"${coach.on[p.id]?' checked':''}> ${esc(p.name)} <span class="sub">${mmss(coach.min?.[p.id]||0)}</span></label>`).join('');
- const keepSel=(id,first)=>{const v=$(id).value;$(id).innerHTML=first+ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if([...$(id).options].some(o=>o.value==v))$(id).value=v};
+ $('court5').innerHTML=`<p>On court (${on().length})</p>`+ps.map(p=>`<label><input type="checkbox" data-on="${p.id}"${coach.on[p.id]?' checked':''}> ${esc(nm(p))} <span class="sub">${mmss(coach.min?.[p.id]||0)}</span></label>`).join('');
+ const keepSel=(id,first)=>{const v=$(id).value;$(id).innerHTML=first+ps.map(p=>`<option value="${p.id}">${esc(nm(p))}</option>`).join('');if([...$(id).options].some(o=>o.value==v))$(id).value=v};
  keepSel('who','');keepSel('sp','<option value="">Whole team</option>');
  $('dots').innerHTML=(coach.shots||[]).map(dot).join('');
  $('sdots').innerHTML=h.flatMap(g=>g.shots||[]).filter(s=>!$('sp').value||s[3]==$('sp').value).map(dot).join('');

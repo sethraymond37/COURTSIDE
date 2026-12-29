@@ -1,7 +1,7 @@
 // Items from Nate's checklist: plus/minus, run alerts, quarter report, last game CSV, scout extras, film stats, play film
-cols.push('+/-');
+cols.push('+/-');cols.splice(1,0,'#');
 const r7=rows;rows=g=>{const ev=g.flatMap(x=>x.log).filter(e=>e[2]?.length&&stats[e[1]]?.[0]=='pts');
- return r7(g).map((r,i)=>[...r,ev.length?ev.filter(e=>e[2].includes(mine()[i].id)).reduce((a,e)=>a+(e[0]=='them'?-1:1)*stats[e[1]][1],0):''])};
+ return r7(g).map((r,i)=>[r[0],mine()[i].num||'',...r.slice(1),ev.length?ev.filter(e=>e[2].includes(mine()[i].id)).reduce((a,e)=>a+(e[0]=='them'?-1:1)*stats[e[1]][1],0):''])};
 const g7=game;game=()=>{g7();const q=[[0,0]],them=esc(coach.opp||'them');let run=0,side;
  for(const [id,k] of coach.log){if(k=='Q'){q.push([0,0]);continue}if(stats[k]?.[0]!='pts')continue;const t=+(id=='them'),v=stats[k][1];q.at(-1)[t]+=v;run=t===side?run+v:v;side=t}
  const half=q.slice(0,2).reduce((a,x)=>[a[0]+x[0],a[1]+x[1]]);
@@ -66,7 +66,7 @@ $('tmadd').onclick=()=>{const n=$('tnew').value.trim();if(n&&n!=teamNow()&&!coac
 // rotation planner in the game plan
 document.querySelector('[data-plan=five]').closest('label').insertAdjacentHTML('afterend','<div id="rot" class="wide"></div>');
 function rot(){const t=team(),r=coach.opps?.[key()]?.rot||{},n=[0,1,2,3].map(q=>mine().filter(p=>r[p.id]?.[q]).length);$('rot').hidden=!t;
- $('rot').innerHTML=`<b>Rotation plan</b><table><tr><th>Player</th>${n.map((c,q)=>`<th>Q${q+1} (${c})</th>`).join('')}</tr>${mine().map(p=>`<tr><td>${esc(p.name)}</td>${[0,1,2,3].map(q=>`<td><input type="checkbox" data-rq="${p.id},${q}"${r[p.id]?.[q]?' checked':''}></td>`).join('')}</tr>`).join('')}</table>`}
+ $('rot').innerHTML=`<b>Rotation plan</b><table><tr><th>Player</th>${n.map((c,q)=>`<th>Q${q+1} (${c})</th>`).join('')}</tr>${mine().map(p=>`<tr><td>${esc(nm(p))}</td>${[0,1,2,3].map(q=>`<td><input type="checkbox" data-rq="${p.id},${q}"${r[p.id]?.[q]?' checked':''}></td>`).join('')}</tr>`).join('')}</table>`}
 $('rot').onchange=e=>{const [id,q]=(e.target.dataset.rq||'').split(',');if(!q||!team())return;((rec().rot??={})[id]??=[])[q]=e.target.checked;save();rot()};
 $('on').addEventListener('input',rot);
 const d8=draw;draw=()=>{d8();rot();$('tsel').innerHTML=[teamNow(),...Object.keys(coach.teams||{})].sort().map(t=>`<option${t==teamNow()?' selected':''}>${esc(t)}</option>`).join('')};
@@ -76,3 +76,6 @@ $('f').querySelector('[name=pos]').closest('label').insertAdjacentHTML('afterend
 for(const [n,t] of [['good','Offensive strengths'],['bad','Offensive weaknesses']])$('f').querySelector(`[name=${n}]`).previousSibling.textContent=t+' ';
 $('f').querySelector('[name=bad]').closest('label').insertAdjacentHTML('afterend','<label>Defensive strengths <input name="dgood"></label><label>Defensive weaknesses <input name="dbad"></label>');
 const ask8=ask;ask=(t,v)=>ask8(v?t:t+'\nMore player details: '+JSON.stringify(players.filter(p=>p.ht||p.dgood||p.dbad).map(p=>({name:p.name,height:p.ht,defensiveStrengths:p.dgood,defensiveWeaknesses:p.dbad}))),v);
+// number when adding a player to your team
+$('quick').elements.n.insertAdjacentHTML('beforebegin','<input name="num" placeholder="#" aria-label="Jersey number" style="flex:0 0 72px">');
+const qa=$('quick').onsubmit;$('quick').onsubmit=e=>{const n=e.target.elements.num.value.trim();qa(e);if(n){players.at(-1).num=n;save();draw()}};

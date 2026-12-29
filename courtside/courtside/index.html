@@ -140,7 +140,7 @@ const skills=['Shooting','Ball handling','Defence','Rebounding','Basketball IQ',
 let players=[];
 let coach={};
 try{players=JSON.parse(localStorage.getItem('players'))||[];coach=JSON.parse(localStorage.getItem('coach'))||{}}catch{}
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const nm=p=>(p.num?'#'+p.num+' ':'')+p.name,esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const save=()=>{meta.dirty=true;changes++;keep();clearTimeout(timer);timer=setTimeout(sync,800);try{localStorage.setItem('players',JSON.stringify(players));localStorage.setItem('coach',JSON.stringify(coach))}catch{(alertText('Could not save. Copy a backup now.'),$('msg').closest('details').open=true)}};
 const alertText=t=>$('msg').textContent=t;
 $('rates').innerHTML=skills.map((s,i)=>`<label>${s} <select name="r${i}">${[1,2,3,4,5].map(n=>`<option${n==3?' selected':''}>${n}</option>`).join('')}</select></label>`).join('');
@@ -152,7 +152,7 @@ const score=()=>`Us ${total(i=>i!='them','pts')}, ${coach.opp||'them'} ${total(i
 function drawCoach(){
  coach.log??=[];coach.here??={};coach.games??=[];
  $('score').textContent=score();$('them').innerHTML='Their points '+btns('them');
- $('team').innerHTML=players.filter(p=>p.mine).map(p=>{const n=s=>total(i=>i==p.id,s);return `<article><strong>${esc(p.name)}</strong> <label><input type="checkbox" data-here="${esc(p.id)}"${coach.here[p.id]?' checked':''}> Here today</label><div>${n('pts')} points, ${n('reb')} rebounds, ${n('ast')} assists, ${n('fouls')} fouls</div>${btns(p.id)}</article>`}).join('')||'<p>Add your first player above to track their stats.</p>';
+ $('team').innerHTML=players.filter(p=>p.mine).map(p=>{const n=s=>total(i=>i==p.id,s);return `<article><strong>${esc(nm(p))}</strong> <label><input type="checkbox" data-here="${esc(p.id)}"${coach.here[p.id]?' checked':''}> Here today</label><div>${n('pts')} points, ${n('reb')} rebounds, ${n('ast')} assists, ${n('fouls')} fouls</div>${btns(p.id)}</article>`}).join('')||'<p>Add your first player above to track their stats.</p>';
  $('undo').disabled=$('end').disabled=!coach.log.length;
  $('past').innerHTML=coach.games.map(g=>`<article>${esc(g)}</article>`).join('');
  for(const k of ['opp','practice','game'])$(k).value=coach[k]||'';
@@ -162,7 +162,7 @@ function draw(){
  const q=$('q').value.toLowerCase();
  $('list').innerHTML=players.filter(p=>`${p.name} ${p.team} ${p.pos}`.toLowerCase().includes(q)).map(p=>`<article>
 <label><input type="checkbox" data-pick="${esc(p.id)}"${picked.has(p.id)?' checked':''}> Compare</label>
-<strong>${esc(p.name)}</strong> <div class="sub">${esc([p.pos,p.team].filter(Boolean).join(', '))}</div>
+<strong>${esc(nm(p))}</strong> <div class="sub">${esc([p.pos,p.team].filter(Boolean).join(', '))}</div>
 <div class="ratings">${skills.map((s,i)=>`<div>${s} <b>${esc(p['r'+i])}</b></div>`).join('')}</div><p>${esc(p.notes)}</p>
 ${/^https?:/i.test(p.video)?`<a href="${esc(p.video)}" target="_blank" rel="noopener">Watch video</a><br>`:''}
 <button data-edit="${esc(p.id)}">Edit</button><button data-del="${esc(p.id)}">Delete</button></article>`).join('')||`<p>${players.length?'No players match.':'No players yet. Add your first one.'}</p>`;
