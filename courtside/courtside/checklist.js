@@ -75,7 +75,8 @@ draw();
 $('f').querySelector('[name=pos]').closest('label').insertAdjacentHTML('afterend','<label>Height <input name="ht"></label>');
 for(const [n,t] of [['good','Offensive strengths'],['bad','Offensive weaknesses']])$('f').querySelector(`[name=${n}]`).previousSibling.textContent=t+' ';
 $('f').querySelector('[name=bad]').closest('label').insertAdjacentHTML('afterend','<label>Defensive strengths <input name="dgood"></label><label>Defensive weaknesses <input name="dbad"></label>');
-const ask8=ask;ask=(t,v)=>ask8(v?t:t+'\nMore player details: '+JSON.stringify(players.filter(p=>p.ht||p.dgood||p.dbad).map(p=>({name:p.name,height:p.ht,defensiveStrengths:p.dgood,defensiveWeaknesses:p.dbad}))),v);
+const ask8=ask;ask=(t,v)=>{const o=coach.opps?.[$('ateam').value||$('topp').value],m=Object.entries(o?.mu||{}).map(([a,b])=>[players.find(p=>p.id==a),players.find(p=>p.id==b)]).filter(x=>x[0]&&x[1]);
+ return ask8(v?t:t+'\nMore player details: '+JSON.stringify(players.filter(p=>p.ht||p.dgood||p.dbad).map(p=>({name:p.name,height:p.ht,defensiveStrengths:p.dgood,defensiveWeaknesses:p.dbad})))+(m.length?'\nOur planned matchups: '+JSON.stringify(m.map(([a,b])=>({theirPlayer:a.name,ourDefender:b.name}))):''),v)};
 // number when adding a player to your team
 $('quick').elements.n.insertAdjacentHTML('beforebegin','<input name="num" placeholder="#" aria-label="Jersey number" style="flex:0 0 72px">');
 const qa=$('quick').onsubmit;$('quick').onsubmit=e=>{const n=e.target.elements.num.value.trim();qa(e);if(n){players.at(-1).num=n;save();draw()}};
@@ -89,4 +90,15 @@ $('list').addEventListener('click',e=>{const v=e.target.closest('[data-view]')?.
 $('pvshut').onclick=()=>$('pview').close();
 $('pvedit').onclick=e=>{$('pview').close();[...$('list').querySelectorAll('[data-edit]')].find(b=>b.dataset.edit==e.target.dataset.edit)?.click()};
 const d9=draw;draw=()=>{d9();$('list').querySelectorAll('article').forEach(a=>{const b=a.querySelector('[data-edit]');if(b){Object.assign(a.querySelector('strong'),{title:'View scout'}).dataset.view=b.dataset.edit;a.querySelector('strong').style.cursor='pointer';b.insertAdjacentHTML('beforebegin',`<button class="primary" data-view="${b.dataset.edit}">View scout</button>`)}})};
+draw();
+// matchups: our scouted players against theirs
+$('rot').insertAdjacentHTML('afterend','<div id="mu" class="wide"></div>');
+const edge=(me,th)=>me.r2-Math.max(th.r0,th.r1);
+function mu(){const t=team(),th=players.filter(p=>!p.mine&&hzSame(p.team||'',t)).sort((a,b)=>(b.ppg||0)-(a.ppg||0)),m=coach.opps?.[key()]?.mu||{};$('mu').hidden=!t||!th.length;
+ $('mu').innerHTML=`<b>Matchups</b> <button type="button" id="muauto">Suggest from scouts</button><table><tr><th>Their player</th><th>Guarded by</th><th>Edge</th></tr>${th.map(p=>{const d=players.find(x=>x.id==m[p.id]),e=d&&edge(d,p);
+  return`<tr><td>${esc(nm(p))}<div class="sub">${esc([p.pos,p.ppg&&p.ppg+' PPG',p.dplan].filter(Boolean).join(', '))}</div></td><td><select data-mu="${p.id}" aria-label="Defender"><option value="">Pick</option>${mine().map(x=>`<option value="${x.id}"${x.id==m[p.id]?' selected':''}>${esc(nm(x))}</option>`).join('')}</select></td><td>${d?`<b style="color:${e<0?'#ff6b5e':'#3fd08b'}">${e>0?'+':''}${e}</b><div class="sub">Defence ${esc(d.r2)} v scoring ${Math.max(p.r0,p.r1)}</div>`:''}</td></tr>`}).join('')}</table>`}
+$('mu').onchange=e=>{const id=e.target.dataset.mu;if(id&&team()){(rec().mu??={})[id]=e.target.value;save();mu()}};
+$('mu').onclick=e=>{if(e.target.id!='muauto')return;const t=team(),th=players.filter(p=>!p.mine&&hzSame(p.team||'',t)).sort((a,b)=>Math.max(b.r0,b.r1)-Math.max(a.r0,a.r1)||(b.ppg||0)-(a.ppg||0)),us=mine().sort((a,b)=>b.r2-a.r2),m=rec().mu={};th.forEach((p,i)=>{if(us[i])m[p.id]=us[i].id});save();mu()};
+$('on').addEventListener('input',mu);
+const d10=draw;draw=()=>{d10();mu()};
 draw();
