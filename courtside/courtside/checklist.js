@@ -102,3 +102,17 @@ $('mu').onclick=e=>{if(e.target.id!='muauto')return;const t=team(),th=players.fi
 $('on').addEventListener('input',mu);
 const d10=draw;draw=()=>{d10();mu()};
 draw();
+// plan from their team numbers and our own scouts, for teams with no player scouts
+$('rot').insertAdjacentHTML('beforebegin','<div id="auto" class="group panel"></div>');
+function auto(){const t=team(),g=(coach.opps?.[key()]?.games||[]).slice(0,+$('last').value),us=mine();$('auto').hidden=!t||!g.length||us.length<5;if($('auto').hidden)return;
+ const s=g.filter(x=>x.s),pts=[2,3,1].map((v,i)=>v*sum(s.map(x=>x.s[i]))),tot=sum(pts)||1,three=pts[1]/tot,two=pts[0]/tot,g4=g.filter(x=>x.f.length==4),q=[0,1,2,3].map(i=>[avg(g4.map(x=>x.f[i])),avg(g4.map(x=>x.a[i]))]),ppg=avg(g.map(x=>sum(x.f))),pa=avg(g.map(x=>sum(x.a)));
+ const w={2:1+2*three,3:1+2*two,0:pa>ppg?1.5:1,1:1,4:1},rate=p=>Object.entries(w).reduce((a,[i,v])=>a+v*(+p['r'+i]||3),0),five=[...us].sort((a,b)=>rate(b)-rate(a)).slice(0,5),f=[];
+ if(s.length)f.push(three>=.3?`${Math.round(100*three)}% of their points are threes: close out hard and run shooters off the line. The five leans on defence.`:`${Math.round(100*two)}% of their points are twos: wall up the paint and box out. The five leans on defence and rebounding.`);
+ if(g4.length){const b=q.findIndex(x=>x[0]==Math.max(...q.map(y=>y[0]))),l=q.findIndex(x=>x[1]==Math.max(...q.map(y=>y[1])));f.push(`They score most in Q${b+1}: have your best defenders on court then.`,`They concede most in Q${l+1}: push the pace in that quarter.`)}
+ if(pa>ppg)f.push(`They give up ${f1(pa)} points a game, more than they score: shooters get extra weight.`);
+ const z=Object.entries(filmData(t).shotsMadeAndTaken.byZone).sort((a,b)=>b[1][1]-a[1][1])[0];if(z)f.push(`On film they shoot most from ${z[0]} (${z[1][0]} of ${z[1][1]} made).`);
+ $('auto').innerHTML=`<h2>Plan from their numbers</h2><p class="sub">From ${g.length} of their games and your own player scouts.</p><p>${esc(f.join('\n')||'Add made 2s, 3s and free throws or quarter scores to their games for more.')}</p><p><b>Suggested five:</b> ${esc(five.map(nm).join(', '))}</p><button type="button" id="ause">Use this five</button>`;
+ $('ause').onclick=()=>{const x=document.querySelector('[data-plan=five]');x.value=five.map(p=>p.name).join(', ');x.dispatchEvent(new Event('input',{bubbles:true}))}}
+$('on').addEventListener('input',auto);$('last').addEventListener('change',auto);
+const d11=draw;draw=()=>{d11();auto()};
+draw();
