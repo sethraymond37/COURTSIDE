@@ -125,3 +125,5 @@ $('aiundo').onclick=()=>{if(!undo)return;Object.assign(rec(),undo);undo=null;$('
 $('on').addEventListener('input',auto);
 const d11=draw;draw=()=>{d11();auto()};
 draw();
+// keep the tab bar above every page, Assistant scoring included
+$('coach').before(bar);
